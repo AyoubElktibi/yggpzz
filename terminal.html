@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YGGDRASIL // BIFROST GATE</title>
+  <style>
+    :root {
+      --bg: #040807;
+      --panel: #08120f;
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.25);
+      --gold: #d4af37;
+      --gold-glow: rgba(212, 175, 55, 0.35);
+      --danger: #ef4444;
+      --text: #d1fae5;
+      --muted: #6ee7b7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #0a1f18 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    /* Subtle CRT scanlines */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.14) 0px,
+        rgba(0, 0, 0, 0.14) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .terminal {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(8, 18, 15, 0.92);
+      border: 1px solid var(--emerald-dim);
+      border-radius: 8px;
+      padding: 24px 20px;
+      box-shadow: 0 0 40px rgba(16, 185, 129, 0.12), inset 0 0 24px rgba(0, 0, 0, 0.6);
+      position: relative;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--emerald-dim);
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+
+    .log {
+      font-size: 0.85rem;
+      line-height: 1.65;
+      color: var(--muted);
+      margin-bottom: 20px;
+      min-height: 84px;
+    }
+
+    .log .gold { color: var(--gold); }
+    .log .emerald { color: var(--emerald); }
+    .log .dim { opacity: 0.6; }
+
+    .prompt-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--emerald-dim);
+      background: #030706;
+      padding: 12px 14px;
+      border-radius: 6px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .prompt-row:focus-within {
+      border-color: var(--gold);
+      box-shadow: 0 0 14px var(--gold-glow);
+    }
+
+    .chevron { color: var(--gold); font-weight: bold; }
+
+    input[type="text"] {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font: inherit;
+      font-size: 1rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      min-width: 0;
+    }
+
+    input.name-input {
+      letter-spacing: 0.04em;
+      text-transform: none;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.1em;
+    }
+
+    button {
+      background: transparent;
+      color: var(--gold);
+      border: 1px solid var(--gold);
+      padding: 10px 16px;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled), button:active:not(:disabled) {
+      background: var(--gold);
+      color: #040807;
+      box-shadow: 0 0 16px var(--gold-glow);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+
+    .feedback {
+      margin-top: 14px;
+      font-size: 0.82rem;
+      min-height: 20px;
+      color: var(--danger);
+      letter-spacing: 0.04em;
+    }
+
+    .hidden { display: none; }
+
+    .stage-fade { animation: fadeIn 0.5s ease; }
+
+    /* Unlocked Invitation Card */
+    .token-card {
+      border: 1px solid var(--gold);
+      background: linear-gradient(160deg, rgba(212, 175, 55, 0.1) 0%, rgba(4, 8, 7, 0.95) 60%);
+      border-radius: 8px;
+      padding: 22px 20px;
+      text-align: center;
+      box-shadow: 0 0 30px var(--gold-glow);
+      animation: fadeIn 0.6s ease;
+    }
+
+    .token-badge {
+      font-size: 0.72rem;
+      letter-spacing: 0.22em;
+      color: var(--emerald);
+      margin-bottom: 8px;
+    }
+
+    .token-title {
+      font-size: 1.25rem;
+      letter-spacing: 0.16em;
+      color: var(--gold);
+      margin-bottom: 14px;
+    }
+
+    .token-copy {
+      font-size: 0.86rem;
+      line-height: 1.6;
+      color: var(--text);
+      margin-bottom: 18px;
+    }
+
+    .token-id {
+      display: inline-block;
+      padding: 8px 14px;
+      border: 1px dashed var(--gold);
+      color: var(--gold);
+      font-size: 0.9rem;
+      letter-spacing: 0.15em;
+      margin-bottom: 16px;
+    }
+
+    .stamped-name {
+      border-top: 1px solid var(--emerald-dim);
+      padding-top: 14px;
+      font-size: 0.95rem;
+      color: var(--emerald);
+      text-align: center;
+      letter-spacing: 0.12em;
+    }
+
+    .shake { animation: shake 0.35s ease; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <main class="terminal" id="terminal">
+    <div class="header">
+      <span><span class="dot"></span>YGGDRASIL // BIFROST GATE</span>
+      <span>18.12</span>
+    </div>
+
+    <section id="gate-view">
+      <div class="log" id="boot-log"></div>
+
+      <form id="gate-form" autocomplete="off">
+        <div class="prompt-row">
+          <span class="chevron">&gt;</span>
+          <input
+            type="text"
+            id="passkey"
+            placeholder="ENTER PASSKEY"
+            maxlength="16"
+            autocapitalize="characters"
+            spellcheck="false"
+            required
+          />
+        </div>
+        <div class="actions">
+          <button type="submit">UNLOCK GATE</button>
+        </div>
+        <div class="feedback" id="feedback" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section id="name-view" class="hidden stage-fade">
+      <div class="log">
+        <div><span class="emerald">[VERIFIED]</span> Passkey accepted. Bifrost bridge stabilized.</div>
+        <div><span class="gold">[INVITATION]</span> Enter your full name below to register and receive your event invitation.</div>
+      </div>
+
+      <form id="name-form" autocomplete="name">
+        <label class="field-label" for="initiate-name">FULL NAME (FIRST &amp; LAST):</label>
+        <div class="prompt-row">
+          <span class="chevron">&gt;</span>
+          <input
+            type="text"
+            id="initiate-name"
+            class="name-input"
+            placeholder="Enter your full name"
+            maxlength="64"
+            required
+          />
+        </div>
+        <div class="actions">
+          <button type="submit" id="claim-btn">CLAIM INVITATION</button>
+        </div>
+        <div class="feedback" id="name-feedback" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section id="unlock-view" class="hidden">
+      <div class="token-card">
+        <div class="token-badge">// OFFICIAL EVENT INVITATION</div>
+        <div class="token-title">INITIATE VERIFIED</div>
+        <p class="token-copy">
+          You looked past the surface. Most didn't.<br />
+          Screenshot this invitation and show it at the doors on <strong>18/12</strong>.<br />
+          <em>What looks impossible is often just unseen.</em>
+        </p>
+        <div class="token-id" id="token-id">BIFROST-1812-XXXX</div>
+        <div class="stamped-name" id="stamped-name"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FORMSPREE_URL = "https://formspree.io/f/mljnnnlp";
+
+    // Console Easter egg for CS students inspecting DevTools
+    console.log(
+      "%c[YGGDRASIL] Inspecting the source? A true Breaker. Now solve the trunk properly.",
+      "color:#d4af37; background:#040807; padding:6px 10px; font-weight:bold;"
+    );
+
+    // Obfuscated target (XOR 42)
+    const TARGET = [103, 99, 110, 109, 107, 120, 110];
+    const REVERSED = [...TARGET].reverse();
+    const XOR_KEY = 42;
+
+    const bootLines = [
+      '<span class="dim">[SYS]</span> Initializing Nine Realms protocol...',
+      '<span class="dim">[SYS]</span> Complexity cascade detected on trunk.',
+      '<span class="gold">[GATE]</span> Order runtime: fastest to slowest. Enter key to cross.'
+    ];
+
+    const bootLog = document.getElementById("boot-log");
+    const gateForm = document.getElementById("gate-form");
+    const passInput = document.getElementById("passkey");
+    const feedback = document.getElementById("feedback");
+    const terminal = document.getElementById("terminal");
+
+    const gateView = document.getElementById("gate-view");
+    const nameView = document.getElementById("name-view");
+    const unlockView = document.getElementById("unlock-view");
+
+    const nameForm = document.getElementById("name-form");
+    const nameInput = document.getElementById("initiate-name");
+    const claimBtn = document.getElementById("claim-btn");
+    const nameFeedback = document.getElementById("name-feedback");
+
+    const tokenIdEl = document.getElementById("token-id");
+    const stampedName = document.getElementById("stamped-name");
+
+    function encode(str) {
+      return [...str].map((ch) => ch.charCodeAt(0) ^ XOR_KEY);
+    }
+
+    function arraysMatch(a, b) {
+      return a.length === b.length && a.every((v, i) => v === b[i]);
+    }
+
+    function getOrCreateToken() {
+      let token = localStorage.getItem("yggdrasil_token");
+      if (!token) {
+        const hex = Math.floor(0x1000 + Math.random() * 0xEFFF).toString(16).toUpperCase();
+        token = `BIFROST-1812-${hex}`;
+        localStorage.setItem("yggdrasil_token", token);
+      }
+      return token;
+    }
+
+    function triggerError(targetEl, msg) {
+      targetEl.textContent = msg;
+      terminal.classList.remove("shake");
+      void terminal.offsetWidth;
+      terminal.classList.add("shake");
+    }
+
+    function showNameStage() {
+      gateView.classList.add("hidden");
+      unlockView.classList.add("hidden");
+      nameView.classList.remove("hidden");
+      nameInput.focus();
+    }
+
+    function showInvitation(fullName) {
+      const token = getOrCreateToken();
+      tokenIdEl.textContent = token;
+      stampedName.textContent = `INITIATE: ${fullName.toUpperCase()}`;
+      gateView.classList.add("hidden");
+      nameView.classList.add("hidden");
+      unlockView.classList.remove("hidden");
+    }
+
+    const savedName = localStorage.getItem("yggdrasil_name");
+    const alreadySolved = localStorage.getItem("yggdrasil_unlocked") === "true";
+
+    if (savedName) {
+      showInvitation(savedName);
+    } else if (alreadySolved) {
+      showNameStage();
+    } else {
+      bootLines.forEach((line, i) => {
+        setTimeout(() => {
+          const p = document.createElement("div");
+          p.innerHTML = line;
+          bootLog.appendChild(p);
+          if (i === bootLines.length - 1) passInput.focus();
+        }, i * 320);
+      });
+    }
+
+    // Stage 1: Validate passkey
+    gateForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cleaned = passInput.value.replace(/\s+/g, "").toUpperCase();
+      const encoded = encode(cleaned);
+
+      if (arraysMatch(encoded, TARGET)) {
+        localStorage.setItem("yggdrasil_unlocked", "true");
+        showNameStage();
+      } else if (arraysMatch(encoded, REVERSED)) {
+        triggerError(feedback, "SIGNAL INVERTED // You sorted slowest to fastest. Reverse it.");
+      } else {
+        triggerError(feedback, "ACCESS DENIED // Complexity sequence invalid. Check the trunk.");
+      }
+    });
+
+    // Stage 2: Submit full name to Formspree and unlock invitation
+    nameForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fullName = nameInput.value.trim();
+
+      if (fullName.length < 2) {
+        triggerError(nameFeedback, "INPUT REQUIRED // Please enter your full name.");
+        return;
+      }
+
+      const token = getOrCreateToken();
+      claimBtn.disabled = true;
+      claimBtn.textContent = "TRANSMITTING...";
+      nameFeedback.textContent = "";
+
+      const isConfigured = FORMSPREE_URL && !FORMSPREE_URL.includes("YOUR_FORM_ID");
+
+      if (isConfigured) {
+        try {
+          const response = await fetch(FORMSPREE_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json"
+            },
+            body: JSON.stringify({
+              name: fullName,
+              token: token,
+              timestamp: new Date().toISOString()
+            })
+          });
+
+          if (!response.ok) {
+            throw new Error("Formspree returned an error");
+          }
+        } catch (_) {
+          claimBtn.disabled = false;
+          claimBtn.textContent = "CLAIM INVITATION";
+          triggerError(nameFeedback, "TRANSMISSION FAILED // Check your connection and try again.");
+          return;
+        }
+      }
+
+      localStorage.setItem("yggdrasil_name", fullName);
+      showInvitation(fullName);
+    });
+  </script>
+</body>
+</html>
